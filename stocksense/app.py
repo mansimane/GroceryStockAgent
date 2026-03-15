@@ -5,12 +5,13 @@ from __future__ import annotations
 import logging
 import uuid
 from pathlib import Path
-from typing import Optional
+from typing import Optional, List, Dict
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
 
 from . import database as db
 from . import vision
@@ -28,6 +29,11 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
+
+class MockScan(BaseModel):
+    mock_scan: bool
+    items: List[Dict]  # [{"item": "milk", "quantity": 2, "location": "fridge"}]
 
 
 @app.on_event("startup")
@@ -53,31 +59,48 @@ async def dashboard(request: Request):
 # ── API: Scan ──
 
 @app.post("/api/scan")
-async def scan_image(file: UploadFile = File(...)):
+async def scan_image(file: UploadFile = File(None), mock_data: Optional[str] = Form(None)):
     """Upload a fridge/pantry image, analyze with VLM, update inventory."""
-    if file.content_type not in ALLOWED_CONTENT_TYPES:
-        raise HTTPException(400, f"Unsupported file type: {file.content_type}. Use JPEG, PNG, or WebP.")
+    
+    # Handle mock scan from robot demo
+    if mock_data and not file:
+        try:
+            import json
+            mock_scan = MockScan(**json.loads(mock_data))
+            if mock_scan.mock_scan:
+                items = mock_scan.items
+                logger.info(f"Processing mock scan with {len(items)} items")
+        except Exception as e:
+            logger.error(f"Failed to parse mock scan data: {e}")
+            raise HTTPException(400, "Invalid mock scan data")
+    else:
+        # Handle real file upload
+        if not file:
+            raise HTTPException(400, "Either file or mock_data is required")
+            
+        if file.content_type not in ALLOWED_CONTENT_TYPES:
+            raise HTTPException(400, f"Unsupported file type: {file.content_type}. Use JPEG, PNG, or WebP.")
 
-    # Save uploaded file
-    ext = file.filename.split(".")[-1] if file.filename else "jpg"
-    filename = f"{uuid.uuid4().hex}.{ext}"
-    save_path = UPLOAD_DIR / filename
+        # Save uploaded file
+        ext = file.filename.split(".")[-1] if file.filename else "jpg"
+        filename = f"{uuid.uuid4().hex}.{ext}"
+        save_path = UPLOAD_DIR / filename
 
-    content = await file.read()
-    if len(content) > 10 * 1024 * 1024:  # 10MB limit
-        raise HTTPException(400, "Image too large. Max 10MB.")
+        content = await file.read()
+        if len(content) > 10 * 1024 * 1024:  # 10MB limit
+            raise HTTPException(400, "Image too large. Max 10MB.")
 
-    with open(save_path, "wb") as f:
-        f.write(content)
+        with open(save_path, "wb") as f:
+            f.write(content)
 
-    # Analyze with VLM
-    try:
-        items = vision.analyze_image(str(save_path))
-    except ValueError as e:
-        raise HTTPException(500, str(e))
-    except Exception as e:
-        logger.exception("VLM analysis failed")
-        raise HTTPException(500, f"Vision analysis failed: {e}")
+        # Analyze with VLM
+        try:
+            items = vision.analyze_image(str(save_path))
+        except ValueError as e:
+            raise HTTPException(500, str(e))
+        except Exception as e:
+            logger.exception("VLM analysis failed")
+            raise HTTPException(500, f"Vision analysis failed: {e}")
 
     if not items:
         return JSONResponse({

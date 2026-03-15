@@ -5,8 +5,9 @@ import json
 import logging
 import os
 from pathlib import Path
+from typing import List, Dict
 
-from openai import OpenAI
+import openai
 
 logger = logging.getLogger(__name__)
 
@@ -31,11 +32,13 @@ Rules:
 - Do NOT include non-food items"""
 
 
-def _get_client() -> OpenAI:
+def _get_client():
     api_key = os.environ.get("NEBIUS_API_KEY", "")
     if not api_key:
         raise ValueError("NEBIUS_API_KEY environment variable is not set")
-    return OpenAI(base_url=NEBIUS_BASE_URL, api_key=api_key)
+    openai.api_key = api_key
+    openai.api_base = NEBIUS_BASE_URL
+    return openai
 
 
 def _encode_image(image_path: str) -> str:
@@ -55,7 +58,7 @@ def _encode_image_bytes(image_bytes: bytes, content_type: str = "image/jpeg") ->
     return f"data:{content_type};base64,{b64}"
 
 
-def _parse_vlm_response(content: str) -> list[dict]:
+def _parse_vlm_response(content: str) -> List[Dict]:
     """
     Parse VLM response text into a list of item dicts.
     Handles cases where the model wraps JSON in markdown code blocks.
@@ -114,7 +117,7 @@ def _parse_vlm_response(content: str) -> list[dict]:
     return results
 
 
-def analyze_image(image_path: str) -> list[dict]:
+def analyze_image(image_path: str) -> List[Dict]:
     """
     Analyze a fridge/pantry image using Qwen2-VL-72B-Instruct.
 
@@ -124,10 +127,10 @@ def analyze_image(image_path: str) -> list[dict]:
     Returns:
         List of dicts: [{"item": "milk", "quantity": 2, "location": "shelf"}, ...]
     """
-    client = _get_client()
+    _get_client()
     image_uri = _encode_image(image_path)
 
-    response = client.chat.completions.create(
+    response = openai.ChatCompletion.create(
         model=MODEL,
         messages=[
             {
@@ -138,7 +141,7 @@ def analyze_image(image_path: str) -> list[dict]:
                 ],
             }
         ],
-        max_tokens=2000,
+        max_tokens=1000,
         temperature=0.1,
     )
 
@@ -148,12 +151,12 @@ def analyze_image(image_path: str) -> list[dict]:
     return _parse_vlm_response(content)
 
 
-def analyze_image_bytes(image_bytes: bytes, content_type: str = "image/jpeg") -> list[dict]:
+def analyze_image_bytes(image_bytes: bytes, content_type: str = "image/jpeg") -> List[Dict]:
     """Analyze image from raw bytes (for Telegram/upload without saving to disk first)."""
-    client = _get_client()
+    _get_client()
     image_uri = _encode_image_bytes(image_bytes, content_type)
 
-    response = client.chat.completions.create(
+    response = openai.ChatCompletion.create(
         model=MODEL,
         messages=[
             {
@@ -164,7 +167,7 @@ def analyze_image_bytes(image_bytes: bytes, content_type: str = "image/jpeg") ->
                 ],
             }
         ],
-        max_tokens=2000,
+        max_tokens=1000,
         temperature=0.1,
     )
 
