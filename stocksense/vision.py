@@ -29,7 +29,8 @@ Rules:
 - If you can partially see an item, still count it
 - If quantity is unclear, estimate conservatively
 - Include condiments, sauces, and drinks
-- Do NOT include non-food items
+- Do NOT include non-food items (e.g., glass bottles, plastic containers, utensils, plates, bowls, storage containers, wrapping, foil)
+- Only include items that are actual food or beverages, not their containers
 - Be precise with quantities — count carefully before responding"""
 
 

@@ -38,7 +38,7 @@ ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
 def startup():
     db.init_db()
     db.clear_inventory()
-    db.clear_grocery_list()
+    db.clear_grocery_list_all()
     logger.info("Database initialized and cleared")
 
 
@@ -54,7 +54,7 @@ async def dashboard(request: Request):
         "request": request,
         "inventory": inventory,
         "grocery_list": grocery_list,
-        "threshold": db.SMALL_THRESHOLD,
+        "threshold": db.STOCK_THRESHOLD,
     })
 
 
@@ -99,6 +99,9 @@ async def scan_image(file: UploadFile = File(...)):
             "added_to_grocery": [],
         })
 
+    # Clear previous inventory before updating with new scan
+    db.clear_inventory()
+
     # Update database
     result = db.process_scan_results(items)
 
@@ -119,11 +122,35 @@ async def get_inventory(location: Optional[str] = None):
     items = db.get_inventory(location)
     for item in items:
         item["essential"] = db.is_necessary(item["name"])
-        item["threshold"] = db.get_threshold(item["name"])
+
+    # Find essential items missing from inventory
+    found_names = {item["name"].lower().strip() for item in items}
+    missing = []
+    for essential in sorted(db.NECESSARY_ITEMS):
+        # Check if any inventory item matches this essential
+        matched = any(essential in n or n in essential for n in found_names)
+        if not matched:
+            missing.append({
+                "name": essential,
+                "quantity": 0,
+                "location": "",
+                "essential": True,
+                "missing": True,
+            })
+
     return JSONResponse({
         "items": items,
+        "missing_essentials": missing,
         "total": len(items),
-        "low_stock": sum(1 for i in items if i["quantity"] < db.get_threshold(i["name"])),
+    })
+
+
+# ── API: Essential Items ──
+
+@app.get("/api/essentials")
+async def get_essentials():
+    return JSONResponse({
+        "items": sorted(db.NECESSARY_ITEMS),
     })
 
 

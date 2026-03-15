@@ -95,27 +95,16 @@ function showMessage(text, type) {
 // ── Refresh Data ──
 
 async function refreshData() {
-    await Promise.all([refreshInventory(), refreshGroceryList()]);
+    await refreshInventory();
 }
 
 async function refreshInventory() {
     try {
         const resp = await fetch('/api/inventory');
         const data = await resp.json();
-        renderInventory(data.items);
+        renderInventory(data.items, data.missing_essentials || []);
     } catch (err) {
         console.error('Failed to refresh inventory:', err);
-    }
-}
-
-async function refreshGroceryList() {
-    try {
-        const resp = await fetch('/api/grocery-list');
-        const data = await resp.json();
-        renderGroceryList(data.items);
-        document.getElementById('grocery-count').textContent = `${data.total} items`;
-    } catch (err) {
-        console.error('Failed to refresh grocery list:', err);
     }
 }
 
@@ -123,17 +112,17 @@ async function refreshGroceryList() {
 
 function isOutOfStock(item) {
     if (!item.essential) return false;
-    return item.quantity < (item.threshold || 3);
+    return item.quantity === 0;
 }
 
-function renderInventory(items) {
+function renderInventory(items, missingEssentials) {
     const inStockBody = document.getElementById('instock-body');
     const outBody = document.getElementById('outofstock-body');
     const inStockCount = document.getElementById('instock-count');
     const outCount = document.getElementById('outofstock-count');
 
     const inStock = items.filter(i => !isOutOfStock(i));
-    const outOfStock = items.filter(i => isOutOfStock(i));
+    const outOfStock = items.filter(i => isOutOfStock(i)).concat(missingEssentials || []);
 
     // In Stock table
     if (!inStock.length) {
@@ -168,37 +157,35 @@ function renderInventory(items) {
     outCount.textContent = `${outOfStock.length} items`;
 }
 
-function renderGroceryList(items) {
-    const container = document.getElementById('grocery-body');
-    if (!items.length) {
-        container.innerHTML = '<p class="text-gray-500 text-center py-8">All stocked up! Nothing to buy.</p>';
-        return;
-    }
-    container.innerHTML = items.map(item => `
-        <div class="flex items-center justify-between py-2.5 border-b border-gray-700 grocery-item" data-id="${item.id}">
-            <div class="flex items-center gap-3">
-                <button onclick="markPurchased(${item.id}, this)" class="w-5 h-5 rounded border-2 border-green-400 hover:bg-green-400/20 flex-shrink-0 transition-colors"></button>
-                <div>
-                    <p class="font-medium text-white">${item.item_name}</p>
-                    <p class="text-xs text-gray-400">Need ${item.needed_quantity} more</p>
-                </div>
-            </div>
-        </div>
-    `).join('');
-}
+// ── Tabs ──
 
-// ── Actions ──
-
-async function markPurchased(id, btn) {
-    try {
-        const resp = await fetch(`/api/grocery-list/${id}`, { method: 'PATCH' });
-        if (resp.ok) {
-            const item = btn.closest('.grocery-item');
-            item.style.opacity = '0.3';
-            item.style.textDecoration = 'line-through';
-            setTimeout(() => refreshGroceryList(), 500);
+function switchTab(tab) {
+    const tabs = ['inventory', 'essentials'];
+    tabs.forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+            btn.classList.remove('text-gray-400', 'border-gray-700');
+            btn.classList.add('text-accent', 'border-accent');
+        } else {
+            btn.classList.remove('text-accent', 'border-accent');
+            btn.classList.add('text-gray-400', 'border-gray-700');
         }
+    });
+
+    if (tab === 'essentials') loadEssentials();
+}
+
+async function loadEssentials() {
+    try {
+        const resp = await fetch('/api/essentials');
+        const data = await resp.json();
+        const el = document.getElementById('essentials-list');
+        el.innerHTML = data.items.map(name =>
+            `<span class="px-3 py-1.5 rounded-full text-xs font-medium bg-accent-blue/15 text-accent-blue border border-accent-blue/30">${name}</span>`
+        ).join('');
     } catch (err) {
-        console.error('Failed to mark purchased:', err);
+        console.error('Failed to load essentials:', err);
     }
 }
+
