@@ -59,6 +59,15 @@ async function uploadFile(file) {
         }
 
         showMessage(data.message, data.status === 'success' ? 'success' : 'warning');
+
+        // Show uploaded image
+        if (data.image_url) {
+            const preview = document.getElementById('image-preview');
+            const img = document.getElementById('preview-img');
+            img.src = data.image_url;
+            preview.classList.remove('hidden');
+        }
+
         refreshData();
     } catch (err) {
         showMessage('Network error. Check your connection.', 'error');
@@ -115,7 +124,10 @@ async function refreshGroceryList() {
 
 const THRESHOLD = 3;
 
-function statusBadge(qty) {
+function statusBadge(qty, essential) {
+    if (!essential) {
+        return '<span class="px-2 py-0.5 rounded-full text-xs bg-gray-700/50 text-gray-400">-</span>';
+    }
     if (qty === 0) {
         return '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-red-900/50 text-red-400">OUT</span>';
     } else if (qty < THRESHOLD) {
@@ -124,7 +136,8 @@ function statusBadge(qty) {
     return '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-green-900/50 text-green-400">OK</span>';
 }
 
-function qtyClass(qty) {
+function qtyClass(qty, essential) {
+    if (!essential) return 'text-green-400';
     if (qty === 0) return 'text-red-400 font-bold';
     if (qty < THRESHOLD) return 'text-yellow-400';
     return 'text-green-400';
@@ -138,10 +151,10 @@ function renderInventory(items) {
     }
     tbody.innerHTML = items.map(item => `
         <tr class="border-b border-gray-700 hover:bg-gray-700/30">
-            <td class="py-2.5 px-3 font-medium">${item.name}</td>
-            <td class="py-2.5 px-3 text-center ${qtyClass(item.quantity)}">${item.quantity}</td>
+            <td class="py-2.5 px-3 font-medium">${item.name}${item.essential ? ' <span class="ml-1 text-xs text-blue-400">*</span>' : ''}</td>
+            <td class="py-2.5 px-3 text-center ${qtyClass(item.quantity, item.essential)}">${item.quantity}</td>
             <td class="py-2.5 px-3 text-center text-gray-400">${item.location}</td>
-            <td class="py-2.5 px-3 text-center">${statusBadge(item.quantity)}</td>
+            <td class="py-2.5 px-3 text-center">${statusBadge(item.quantity, item.essential)}</td>
         </tr>
     `).join('');
 }
