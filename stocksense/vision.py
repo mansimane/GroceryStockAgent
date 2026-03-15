@@ -11,7 +11,7 @@ from openai import OpenAI
 logger = logging.getLogger(__name__)
 
 NEBIUS_BASE_URL = "https://api.tokenfactory.nebius.com/v1/"
-MODEL = "Qwen/Qwen2-VL-72B-Instruct"
+MODEL = "Qwen/Qwen2.5-VL-72B-Instruct"
 
 SYSTEM_PROMPT = """You are a kitchen inventory assistant. Analyze the provided image of a fridge or pantry.
 
