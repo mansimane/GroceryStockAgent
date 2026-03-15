@@ -1,8 +1,11 @@
 """StockSense FastAPI application."""
 
+from __future__ import annotations
+
 import logging
 import uuid
 from pathlib import Path
+from typing import Optional
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -100,7 +103,7 @@ async def scan_image(file: UploadFile = File(...)):
 # ── API: Inventory ──
 
 @app.get("/api/inventory")
-async def get_inventory(location: str | None = None):
+async def get_inventory(location: Optional[str] = None):
     items = db.get_inventory(location)
     return JSONResponse({
         "items": items,

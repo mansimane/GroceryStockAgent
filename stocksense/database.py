@@ -1,8 +1,11 @@
 """SQLite database for StockSense inventory and grocery list."""
 
+from __future__ import annotations
+
 import sqlite3
 from datetime import datetime
 from pathlib import Path
+from typing import Optional
 
 DB_PATH = Path(__file__).parent / "stocksense.db"
 
