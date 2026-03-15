@@ -3,5 +3,16 @@ name = "nebius-hackathon"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.14"
-dependencies = []
+requires-python = ">=3.13"
+dependencies = [
+    "aiofiles==24.1.0",
+    "fastapi==0.115.0",
+    "jinja2==3.1.4",
+    "mjlab",
+    "openai>=1.60.0",
+    "python-multipart==0.0.9",
+    "uvicorn[standard]==0.30.6",
+]
+
+[tool.uv.sources]
+mjlab = { path = "../workspace/mjlab", editable = true }
