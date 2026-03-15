@@ -2,6 +2,8 @@ __pycache__/
 *.pyc
 .env
 stocksense/stocksense.db
+stocksense/stocksense.db-shm
+stocksense/stocksense.db-wal
 stocksense/uploads/
 *.egg-info/
 .venv/
