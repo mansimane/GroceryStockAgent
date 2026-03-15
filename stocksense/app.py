@@ -7,6 +7,9 @@ import uuid
 from pathlib import Path
 from typing import Optional, List, Dict
 
+from dotenv import load_dotenv
+load_dotenv(Path(__file__).parent / ".env")
+
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -26,6 +29,7 @@ UPLOAD_DIR = BASE_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
@@ -47,6 +51,8 @@ def startup():
 @app.get("/", response_class=HTMLResponse)
 async def dashboard(request: Request):
     inventory = db.get_inventory()
+    for item in inventory:
+        item["essential"] = db.is_necessary(item["name"])
     grocery_list = db.get_grocery_list()
     return templates.TemplateResponse("index.html", {
         "request": request,
@@ -102,10 +108,13 @@ async def scan_image(file: UploadFile = File(None), mock_data: Optional[str] = F
             logger.exception("VLM analysis failed")
             raise HTTPException(500, f"Vision analysis failed: {e}")
 
+    image_url = f"/uploads/{filename}"
+
     if not items:
         return JSONResponse({
             "status": "warning",
             "message": "No items detected in the image. Try a clearer photo.",
+            "image_url": image_url,
             "items": [],
             "inventory_updated": [],
             "added_to_grocery": [],
@@ -117,6 +126,7 @@ async def scan_image(file: UploadFile = File(None), mock_data: Optional[str] = F
     return JSONResponse({
         "status": "success",
         "message": f"Detected {len(items)} items. {len(result['added_to_grocery'])} added to grocery list.",
+        "image_url": image_url,
         "items": items,
         "inventory_updated": result["inventory_updated"],
         "added_to_grocery": result["added_to_grocery"],
@@ -128,6 +138,8 @@ async def scan_image(file: UploadFile = File(None), mock_data: Optional[str] = F
 @app.get("/api/inventory")
 async def get_inventory(location: Optional[str] = None):
     items = db.get_inventory(location)
+    for item in items:
+        item["essential"] = db.is_necessary(item["name"])
     return JSONResponse({
         "items": items,
         "total": len(items),

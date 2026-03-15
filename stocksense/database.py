@@ -11,6 +11,34 @@ DB_PATH = Path(__file__).parent / "stocksense.db"
 
 STOCK_THRESHOLD = 3
 
+# Essential pantry & fridge items — only these trigger the grocery list.
+# Keys are lowercase canonical names, used for fuzzy matching against VLM output.
+NECESSARY_ITEMS = {
+    # Dairy
+    "milk", "eggs", "butter", "cheese", "yogurt", "cream",
+    # Proteins
+    "chicken", "beef", "fish", "tofu",
+    # Bread & grains
+    "bread", "rice", "pasta", "flour", "oats", "cereal",
+    # Fruits & vegetables
+    "onion", "garlic", "tomato", "potato", "carrot", "lettuce",
+    "banana", "apple", "lemon",
+    # Pantry staples
+    "oil", "olive oil", "salt", "pepper", "sugar",
+    "soy sauce", "ketchup", "mustard",
+    # Beverages
+    "water", "juice", "coffee", "tea",
+}
+
+
+def is_necessary(item_name: str) -> bool:
+    """Check if a detected item matches any necessary item (substring match)."""
+    name = item_name.lower().strip()
+    for essential in NECESSARY_ITEMS:
+        if essential in name or name in essential:
+            return True
+    return False
+
 
 def get_db() -> sqlite3.Connection:
     conn = sqlite3.connect(str(DB_PATH))
@@ -177,6 +205,10 @@ def process_scan_results(items: list[dict]) -> dict:
 
         row = upsert_inventory_item(name, quantity, location)
         inventory_updated.append(row)
+
+        # Only track necessary items for the grocery list
+        if not is_necessary(name):
+            continue
 
         if quantity < STOCK_THRESHOLD:
             needed = STOCK_THRESHOLD - quantity

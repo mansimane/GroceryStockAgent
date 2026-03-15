@@ -7,11 +7,12 @@ Built with Qwen2-VL-72B-Instruct on Nebius Cloud + FastAPI + SQLite.
 ## Quick Start
 
 ```bash
-cd stocksense
-pip install -r requirements.txt
-cp .env.example .env   # Add your NEBIUS_API_KEY
-uvicorn stocksense.app:app --reload
+pip install -r stocksense/requirements.txt
+cp stocksense/.env.example stocksense/.env   # Add your NEBIUS_API_KEY
+python3 -m uvicorn stocksense.app:app --reload
 ```
+
+Run from the repo root (`nebius-hackathon/`), not from inside `stocksense/`.
 
 Open http://localhost:8000
 

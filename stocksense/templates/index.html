@@ -54,6 +54,11 @@
             </div>
             <!-- Scan result message -->
             <div id="scan-message" class="hidden mt-3 p-3 rounded-lg text-sm"></div>
+            <!-- Uploaded image preview -->
+            <div id="image-preview" class="hidden mt-4 bg-card rounded-xl p-4">
+                <h3 class="text-sm font-semibold text-gray-400 mb-3">Last Scanned Image</h3>
+                <img id="preview-img" src="" alt="Scanned fridge" class="rounded-lg max-h-80 mx-auto">
+            </div>
         </div>
 
         <!-- Robot Demo Panel -->
@@ -67,6 +72,7 @@
                 <h2 class="text-xl font-semibold text-white">Inventory</h2>
                 <span id="inventory-count" class="text-sm text-gray-400">{{ inventory|length }} items</span>
             </div>
+            <p class="text-xs text-gray-500 mb-3"><span class="text-accent-blue">*</span> = essential item (tracked for grocery list)</p>
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead>
@@ -80,16 +86,23 @@
                     <tbody id="inventory-body">
                         {% for item in inventory %}
                         <tr class="border-b border-gray-700 hover:bg-gray-700/30">
-                            <td class="py-2.5 px-3 font-medium">{{ item.name }}</td>
+                            <td class="py-2.5 px-3 font-medium">
+                                {{ item.name }}
+                                {% if item.essential %}
+                                <span class="ml-1 text-xs text-accent-blue">*</span>
+                                {% endif %}
+                            </td>
                             <td class="py-2.5 px-3 text-center
-                                {% if item.quantity == 0 %}text-red-400 font-bold
-                                {% elif item.quantity < threshold %}text-yellow-400
+                                {% if item.essential and item.quantity == 0 %}text-red-400 font-bold
+                                {% elif item.essential and item.quantity < threshold %}text-yellow-400
                                 {% else %}text-accent{% endif %}">
                                 {{ item.quantity }}
                             </td>
                             <td class="py-2.5 px-3 text-center text-gray-400">{{ item.location }}</td>
                             <td class="py-2.5 px-3 text-center">
-                                {% if item.quantity == 0 %}
+                                {% if not item.essential %}
+                                    <span class="px-2 py-0.5 rounded-full text-xs bg-gray-700/50 text-gray-400">-</span>
+                                {% elif item.quantity == 0 %}
                                     <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-red-900/50 text-red-400">OUT</span>
                                 {% elif item.quantity < threshold %}
                                     <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-yellow-900/50 text-yellow-400">LOW</span>
