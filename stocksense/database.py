@@ -77,22 +77,26 @@ def upsert_inventory_item(name: str, quantity: int, location: str = "fridge") ->
     """Insert or update an inventory item. Returns the row."""
     conn = get_db()
     now = datetime.now().isoformat()
-    conn.execute(
-        """INSERT INTO inventory (name, quantity, location, last_updated)
-           VALUES (?, ?, ?, ?)
-           ON CONFLICT(name) DO UPDATE SET
-               quantity = excluded.quantity,
-               location = excluded.location,
-               last_updated = excluded.last_updated""",
-        (name.strip(), quantity, location, now),
-    )
+    existing = conn.execute(
+        "SELECT id FROM inventory WHERE name = ? COLLATE NOCASE", (name.strip(),)
+    ).fetchone()
+    if existing:
+        conn.execute(
+            "UPDATE inventory SET quantity = ?, location = ?, last_updated = ? WHERE id = ?",
+            (quantity, location, now, existing["id"]),
+        )
+    else:
+        conn.execute(
+            "INSERT INTO inventory (name, quantity, location, last_updated) VALUES (?, ?, ?, ?)",
+            (name.strip(), quantity, location, now),
+        )
     conn.commit()
     row = conn.execute("SELECT * FROM inventory WHERE name = ? COLLATE NOCASE", (name.strip(),)).fetchone()
     conn.close()
     return dict(row)
 
 
-def get_inventory(location: str | None = None) -> list[dict]:
+def get_inventory(location=None):
     conn = get_db()
     if location:
         rows = conn.execute(
@@ -143,7 +147,7 @@ def add_to_grocery_list(item_name: str, needed_quantity: int) -> dict:
     return dict(row)
 
 
-def get_grocery_list(include_purchased: bool = False) -> list[dict]:
+def get_grocery_list(include_purchased=False):
     conn = get_db()
     if include_purchased:
         rows = conn.execute("SELECT * FROM grocery_list ORDER BY purchased ASC, added_at DESC").fetchall()
@@ -177,7 +181,7 @@ def remove_from_grocery_list(item_name: str):
 
 # ── Scan Logic ──
 
-def process_scan_results(items: list[dict]) -> dict:
+def process_scan_results(items):
     """
     Take VLM results, update inventory, and auto-populate grocery list.
 

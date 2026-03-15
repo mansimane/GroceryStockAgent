@@ -11,25 +11,26 @@ import openai
 
 logger = logging.getLogger(__name__)
 
-NEBIUS_BASE_URL = "https://api.tokenfactory.nebius.com/v1/"
+NEBIUS_BASE_URL = "https://api.tokenfactory.nebius.com/v1"
 MODEL = "Qwen/Qwen2.5-VL-72B-Instruct"
 
 SYSTEM_PROMPT = """You are a kitchen inventory assistant. Analyze the provided image of a fridge or pantry.
 
-Identify ALL visible food and beverage items. For each item:
-- Use a specific, common name (e.g., "whole milk" not just "milk", "cheddar cheese" not just "cheese")
-- Estimate the quantity as a whole number (count individual bottles, cartons, bags, containers, etc.)
-- Note the approximate location (shelf, door, drawer, counter)
+Identify food and beverage items that are CLEARLY VISIBLE in the image.
 
-Return ONLY a JSON array with no additional text:
-[{"item": "item name", "quantity": 1, "location": "shelf"}]
+For each item return:
+- "item": simple common name (e.g., "milk", "eggs", "banana")
+- "quantity": how many you see (integer)
+- "location": "shelf", "door", or "drawer"
+
+Return ONLY a JSON array, no extra text:
+[{"item": "banana", "quantity": 1, "location": "shelf"}]
 
 Rules:
-- Count each distinct container/package as 1 unit
-- If you can partially see an item, still count it
-- If quantity is unclear, estimate conservatively
-- Include condiments, sauces, and drinks
-- Do NOT include non-food items"""
+- Include every food item you can see, even if there is only one
+- Use simple lowercase names
+- Do NOT include non-food items
+- Maximum 10 items"""
 
 
 def _get_client():
@@ -94,25 +95,47 @@ def _parse_vlm_response(content: str) -> List[Dict]:
 
     # Validate and normalize each item
     results = []
+    seen_items = set()
     for entry in parsed:
         if not isinstance(entry, dict):
             continue
-        name = entry.get("item", "").strip()
-        if not name:
+        name = entry.get("item", "").strip().lower()
+        if not name or len(name) < 2:
+            continue
+
+        # Skip duplicates
+        if name in seen_items:
+            continue
+        seen_items.add(name)
+
+        # Skip non-food items
+        non_food = ["container", "bottle", "package", "box", "bag", "wrapper", "label", "shelf", "door"]
+        if any(skip in name for skip in non_food):
             continue
 
         quantity = entry.get("quantity", 0)
         if not isinstance(quantity, int):
             try:
                 quantity = int(quantity)
-            except (ValueError, TypeError):
+            except:
                 quantity = 1
+
+        if quantity <= 0:
+            quantity = 1
+
+        location = entry.get("location", "shelf").strip()
+        if location not in ["shelf", "door", "drawer"]:
+            location = "shelf"
 
         results.append({
             "item": name,
-            "quantity": max(0, quantity),
-            "location": str(entry.get("location", "shelf")).strip(),
+            "quantity": min(quantity, 10),  # Cap at 10
+            "location": location,
         })
+
+        # Limit to maximum 10 items
+        if len(results) >= 10:
+            break
 
     return results
 
@@ -141,7 +164,7 @@ def analyze_image(image_path: str) -> List[Dict]:
                 ],
             }
         ],
-        max_tokens=1000,
+        max_tokens=2000,
         temperature=0.1,
     )
 
@@ -167,7 +190,7 @@ def analyze_image_bytes(image_bytes: bytes, content_type: str = "image/jpeg") ->
                 ],
             }
         ],
-        max_tokens=1000,
+        max_tokens=2000,
         temperature=0.1,
     )
 
