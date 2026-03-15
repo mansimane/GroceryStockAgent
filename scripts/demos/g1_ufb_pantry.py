@@ -96,6 +96,8 @@ class PantryViserViewer(ViserPlayViewer):
         self._pantry = self.env.unwrapped.scene["pantry"]
         joint_ids, _ = self._pantry.find_joints(("door_hinge",))
         self._door_joint_id = joint_ids[0]
+        # Cached target angle — updated by the slider, applied every physics step.
+        self._door_angle_rad: float = 0.0
 
         # Add a door-control folder below the main tab group.
         with self._server.gui.add_folder("Pantry Door"):
@@ -109,21 +111,28 @@ class PantryViserViewer(ViserPlayViewer):
 
         @self._door_slider.on_update
         def _(_) -> None:
-            # Called from the Viser server thread — acquire the sim lock.
+            self._door_angle_rad = math.radians(self._door_slider.value)
+            # Immediately write so the door responds even while paused.
             with self._sim_lock:
                 self._write_door_angle()
-            self._needs_update = True
 
     def _write_door_angle(self) -> None:
-        """Push the current slider value into the simulation joint."""
-        angle_rad = math.radians(self._door_slider.value)
-        pos = torch.tensor([[angle_rad]], device=self.env.device)
+        """Push the cached door angle into the simulation joint."""
+        pos = torch.tensor([[self._door_angle_rad]], device=self.env.device)
+        vel = torch.zeros((1, 1), device=self.env.device)
         self._pantry.write_joint_position_to_sim(pos, joint_ids=[self._door_joint_id])
+        self._pantry.write_joint_velocity_to_sim(vel, joint_ids=[self._door_joint_id])
 
     @override
     def sync_viewer_to_env(self) -> None:
-        """Override physics each step to hold the door at the slider position."""
+        """Apply door angle before each physics step."""
         super().sync_viewer_to_env()
+        self._write_door_angle()
+
+    @override
+    def step_simulation(self) -> None:
+        """Apply door angle after each physics step to survive episode resets."""
+        super().step_simulation()
         self._write_door_angle()
 
 
@@ -143,15 +152,21 @@ def main() -> None:
     # -- Add pantry 2 m in front of the robot origin -------------------------
     cfg.scene.entities["pantry"] = get_pantry_cfg(pos=(2.0, 0.0, 0.0))
 
-    # -- Food items on the floor in a line (x=3.0, spread along y) -----------
+    # -- Food items on pantry shelves ------------------------------------------
+    # Pantry origin is at (2.0, 0.0, 0.0).  Shelf depth centre y_local=0.24.
+    # 8 shelves, gap = 0.20 m.  Shelf i top z = 0.24 + i*0.22.
+    # Place each item at z = shelf_top + item_half_height.
+    PX = 2.0   # pantry x
+    SY = 0.24  # shelf depth centre (world y, since pantry y=0)
+
     food_items = {
-        "milk":    get_milk_cfg(pos=(3.0, -0.9, 0.10)),
-        "eggs":    get_eggs_cfg(pos=(3.0, -0.6, 0.035)),
-        "butter":  get_butter_cfg(pos=(3.0, -0.3, 0.025)),
-        "yogurt":  get_yogurt_cfg(pos=(3.0,  0.0, 0.05)),
-        "lettuce": get_lettuce_cfg(pos=(3.0,  0.3, 0.06)),
-        "cheddar": get_cheese_cfg(pos=(3.0,  0.6, 0.025)),
-        "oj":      get_oj_cfg(pos=(3.0,  0.9, 0.12)),
+        "butter":  get_butter_cfg(pos=(PX - 0.15, SY, 0.24 + 0.025)),    # shelf 0
+        "cheddar": get_cheese_cfg(pos=(PX + 0.20, SY, 0.46 + 0.025)),    # shelf 1
+        "eggs":    get_eggs_cfg(pos=(PX,          SY, 0.68 + 0.035)),     # shelf 2
+        "yogurt":  get_yogurt_cfg(pos=(PX - 0.20, SY, 0.90 + 0.05)),     # shelf 3
+        "lettuce": get_lettuce_cfg(pos=(PX + 0.15, SY, 1.12 + 0.06)),    # shelf 4
+        "milk":    get_milk_cfg(pos=(PX + 0.10,   SY, 1.56 + 0.10)),     # shelf 6
+        "oj":      get_oj_cfg(pos=(PX - 0.10,     SY, 1.78 + 0.12)),     # shelf 7
     }
     cfg.scene.entities.update(food_items)
 

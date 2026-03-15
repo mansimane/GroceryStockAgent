@@ -11,14 +11,14 @@ Resume from a checkpoint:
 
 from __future__ import annotations
 
+import datetime
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+import mjlab
 import torch
 import tyro
-
-import mjlab
 from mjlab.envs import ManagerBasedRlEnv
 from mjlab.rl import RslRlVecEnvWrapper
 from mjlab.rl.runner import MjlabOnPolicyRunner
@@ -49,7 +49,13 @@ def main(train_cfg: TrainCfg) -> None:
     agent_cfg = open_pantry_door_rl_cfg()
     env = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
 
-    runner = MjlabOnPolicyRunner(env, asdict(agent_cfg), device=device)
+    cfg_dict = asdict(agent_cfg)
+    cfg_dict["logger"] = "tensorboard"  # no wandb auth needed; enables console output
+    timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    log_dir = str(
+        Path(__file__).resolve().parents[1] / "logs" / "open_pantry_door" / timestamp
+    )
+    runner = MjlabOnPolicyRunner(env, cfg_dict, log_dir=log_dir, device=device)
 
     if train_cfg.resume:
         runner.load(
@@ -59,12 +65,22 @@ def main(train_cfg: TrainCfg) -> None:
             map_location=device,
         )
 
-    runner.learn(
-        num_learning_iterations=agent_cfg.max_iterations,
-        init_at_random_ep_len=True,
-    )
+    try:
+        runner.learn(
+            num_learning_iterations=500,
+            init_at_random_ep_len=True,
+        )
+    except KeyboardInterrupt:
+        import os
 
-    env.close()
+        save_path = os.path.join(
+            runner.logger.log_dir,
+            f"model_{runner.current_learning_iteration}.pt",
+        )
+        runner.save(save_path)
+        print(f"\n[interrupted] checkpoint saved to {save_path}")
+    finally:
+        env.close()
 
 
 if __name__ == "__main__":
