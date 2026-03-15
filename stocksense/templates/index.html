@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StockSense - Kitchen Inventory</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark: '#1a1a2e',
+                        card: '#2a2a4a',
+                        accent: '#00d47e',
+                        'accent-blue': '#0096ff',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #1a1a2e; }
+        .drop-zone.dragover { border-color: #00d47e; background-color: rgba(0,212,126,0.1); }
+    </style>
+</head>
+<body class="text-gray-200 min-h-screen">
+    <!-- Header -->
+    <header class="border-b border-gray-700 px-6 py-4">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <h1 class="text-2xl font-bold text-accent">StockSense</h1>
+            <span class="text-sm text-gray-400">AI Kitchen Inventory Assistant</span>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-6 py-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Upload Section -->
+        <div class="lg:col-span-3">
+            <div id="drop-zone" class="drop-zone border-2 border-dashed border-gray-600 rounded-xl p-8 text-center cursor-pointer hover:border-accent transition-colors">
+                <div id="upload-idle">
+                    <svg class="mx-auto h-12 w-12 text-gray-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    <p class="text-lg text-gray-300">Drop a fridge or pantry photo here</p>
+                    <p class="text-sm text-gray-500 mt-1">or click to browse (JPEG, PNG, WebP - max 10MB)</p>
+                </div>
+                <div id="upload-loading" class="hidden">
+                    <div class="animate-spin h-10 w-10 border-4 border-accent border-t-transparent rounded-full mx-auto mb-3"></div>
+                    <p class="text-lg text-accent">Analyzing your fridge with AI...</p>
+                    <p class="text-sm text-gray-400 mt-1">This takes 3-8 seconds</p>
+                </div>
+                <input type="file" id="file-input" class="hidden" accept="image/jpeg,image/png,image/webp">
+            </div>
+            <!-- Scan result message -->
+            <div id="scan-message" class="hidden mt-3 p-3 rounded-lg text-sm"></div>
+        </div>
+
+        <!-- Inventory Table -->
+        <div class="lg:col-span-2 bg-card rounded-xl p-5">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-semibold text-white">Inventory</h2>
+                <span id="inventory-count" class="text-sm text-gray-400">{{ inventory|length }} items</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-gray-400 border-b border-gray-600">
+                            <th class="text-left py-2 px-3">Item</th>
+                            <th class="text-center py-2 px-3">Qty</th>
+                            <th class="text-center py-2 px-3">Location</th>
+                            <th class="text-center py-2 px-3">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventory-body">
+                        {% for item in inventory %}
+                        <tr class="border-b border-gray-700 hover:bg-gray-700/30">
+                            <td class="py-2.5 px-3 font-medium">{{ item.name }}</td>
+                            <td class="py-2.5 px-3 text-center
+                                {% if item.quantity == 0 %}text-red-400 font-bold
+                                {% elif item.quantity < threshold %}text-yellow-400
+                                {% else %}text-accent{% endif %}">
+                                {{ item.quantity }}
+                            </td>
+                            <td class="py-2.5 px-3 text-center text-gray-400">{{ item.location }}</td>
+                            <td class="py-2.5 px-3 text-center">
+                                {% if item.quantity == 0 %}
+                                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-red-900/50 text-red-400">OUT</span>
+                                {% elif item.quantity < threshold %}
+                                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-yellow-900/50 text-yellow-400">LOW</span>
+                                {% else %}
+                                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-green-900/50 text-accent">OK</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        {% if not inventory %}
+                        <tr id="inventory-empty">
+                            <td colspan="4" class="py-8 text-center text-gray-500">
+                                No items yet. Upload a fridge photo to get started.
+                            </td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Grocery List -->
+        <div class="bg-card rounded-xl p-5">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-semibold text-red-400">Grocery List</h2>
+                <span id="grocery-count" class="text-sm text-gray-400">{{ grocery_list|length }} items</span>
+            </div>
+            <div id="grocery-body">
+                {% for item in grocery_list %}
+                <div class="flex items-center justify-between py-2.5 border-b border-gray-700 grocery-item" data-id="{{ item.id }}">
+                    <div class="flex items-center gap-3">
+                        <button onclick="markPurchased({{ item.id }}, this)" class="w-5 h-5 rounded border-2 border-accent hover:bg-accent/20 flex-shrink-0 transition-colors"></button>
+                        <div>
+                            <p class="font-medium text-white">{{ item.item_name }}</p>
+                            <p class="text-xs text-gray-400">Need {{ item.needed_quantity }} more</p>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+                {% if not grocery_list %}
+                <p id="grocery-empty" class="text-gray-500 text-center py-8">
+                    All stocked up! Nothing to buy.
+                </p>
+                {% endif %}
+            </div>
+        </div>
+
+    </main>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
