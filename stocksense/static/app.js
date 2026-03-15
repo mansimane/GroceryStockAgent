@@ -113,7 +113,7 @@ async function refreshGroceryList() {
         const resp = await fetch('/api/grocery-list');
         const data = await resp.json();
         renderGroceryList(data.items);
-        document.getElementById('grocery-count').textContent = `${data.total} items`;
+        document.getElementById('grocery-count').textContent = `${data.total} to buy`;
     } catch (err) {
         console.error('Failed to refresh grocery list:', err);
     }
@@ -172,34 +172,33 @@ function getItemEmoji(itemName) {
 function renderGroceryList(items) {
     const container = document.getElementById('grocery-body');
     if (!items.length) {
-        container.innerHTML = '<p class="text-gray-500 text-center py-8">All stocked up! Nothing to buy.</p>';
+        container.innerHTML = '<p class="text-gray-500 text-center py-8">Upload a photo first.</p>';
         return;
     }
-    container.innerHTML = items.map(item => `
-        <div class="flex items-center justify-between py-2.5 border-b border-gray-700 grocery-item" data-id="${item.id}">
-            <div class="flex items-center gap-3">
-                <button onclick="markPurchased(${item.id}, this)" class="w-5 h-5 rounded border-2 border-green-400 hover:bg-green-400/20 flex-shrink-0 transition-colors"></button>
-                <div>
-                    <p class="font-medium text-white">${item.item_name}</p>
-                    <p class="text-xs text-gray-400">Need ${item.needed_quantity} more</p>
+    container.innerHTML = items.map(item => {
+        if (item.have) {
+            return `
+            <div class="flex items-center justify-between py-2.5 border-b border-gray-700/50">
+                <div class="flex items-center gap-3">
+                    <span class="text-xl">${getItemEmoji(item.name)}</span>
+                    <p class="font-medium text-gray-500 capitalize line-through">${item.name}</p>
                 </div>
-            </div>
-        </div>
-    `).join('');
+                <span class="text-green-400 font-bold">✓ Have</span>
+            </div>`;
+        } else {
+            return `
+            <div class="flex items-center justify-between py-2.5 border-b border-gray-700/50">
+                <div class="flex items-center gap-3">
+                    <span class="text-xl">${getItemEmoji(item.name)}</span>
+                    <p class="font-medium text-white capitalize">${item.name}</p>
+                </div>
+                <span class="text-red-400 font-bold text-sm">Need to buy</span>
+            </div>`;
+        }
+    }).join('');
 }
 
 // ── Actions ──
 
-async function markPurchased(id, btn) {
-    try {
-        const resp = await fetch(`/api/grocery-list/${id}`, { method: 'PATCH' });
-        if (resp.ok) {
-            const item = btn.closest('.grocery-item');
-            item.style.opacity = '0.3';
-            item.style.textDecoration = 'line-through';
-            setTimeout(() => refreshGroceryList(), 500);
-        }
-    } catch (err) {
-        console.error('Failed to mark purchased:', err);
-    }
-}
+// Load data on page startup
+refreshData();

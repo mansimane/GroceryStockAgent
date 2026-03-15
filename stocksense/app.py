@@ -113,9 +113,13 @@ async def scan_image(file: UploadFile = File(...)):
     # Update database
     result = db.process_scan_results(items)
 
+    # Remember detected items as personal essentials
+    for item in items:
+        db.remember_essential(item["item"])
+
     return JSONResponse({
         "status": "success",
-        "message": f"Detected {len(items)} items. {len(result['added_to_grocery'])} added to grocery list.",
+        "message": f"Detected {len(items)} items.",
         "image_url": image_url,
         "items": items,
         "inventory_updated": result["inventory_updated"],
@@ -137,12 +141,31 @@ async def get_inventory(location: Optional[str] = None):
     })
 
 
-# ── API: Grocery List ──
+# ── API: Grocery List (10 Essentials) ──
+
+ESSENTIALS_10 = [
+    "milk", "eggs", "bread", "butter", "cheese",
+    "chicken", "rice", "banana", "tomato", "onion",
+]
 
 @app.get("/api/grocery-list")
 async def get_grocery_list(include_purchased: bool = False):
-    items = db.get_grocery_list(include_purchased)
-    return JSONResponse({"items": items, "total": len(items)})
+    inventory = db.get_inventory()
+
+    # Build set of detected item names (lowercase)
+    detected = set()
+    for item in inventory:
+        detected.add(item["name"].lower().strip())
+
+    essentials = []
+    need_count = 0
+    for name in ESSENTIALS_10:
+        have = any(name in d or d in name for d in detected)
+        essentials.append({"name": name, "have": have})
+        if not have:
+            need_count += 1
+
+    return JSONResponse({"items": essentials, "total": need_count})
 
 
 @app.patch("/api/grocery-list/{item_id}")

@@ -66,6 +66,13 @@ def init_db():
             added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             purchased INTEGER DEFAULT 0
         );
+
+        CREATE TABLE IF NOT EXISTS my_essentials (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT UNIQUE NOT NULL COLLATE NOCASE,
+            times_seen INTEGER DEFAULT 1,
+            first_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
     """)
     conn.commit()
     conn.close()
@@ -123,6 +130,40 @@ def clear_grocery_list():
     conn.execute("DELETE FROM grocery_list")
     conn.commit()
     conn.close()
+
+
+# ── My Essentials ──
+
+def remember_essential(name):
+    """Add item to personal essentials or increment times_seen."""
+    conn = get_db()
+    existing = conn.execute(
+        "SELECT id, times_seen FROM my_essentials WHERE name = ? COLLATE NOCASE",
+        (name.strip(),)
+    ).fetchone()
+    if existing:
+        conn.execute(
+            "UPDATE my_essentials SET times_seen = times_seen + 1 WHERE id = ?",
+            (existing["id"],)
+        )
+    else:
+        conn.execute(
+            "INSERT INTO my_essentials (name) VALUES (?)",
+            (name.strip(),)
+        )
+    conn.commit()
+    conn.close()
+
+
+def get_my_essentials(limit=10):
+    """Get personal essentials, ordered by most frequently seen."""
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT name, times_seen FROM my_essentials ORDER BY times_seen DESC, first_seen ASC LIMIT ?",
+        (limit,)
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
 
 
 # ── Grocery List ──
