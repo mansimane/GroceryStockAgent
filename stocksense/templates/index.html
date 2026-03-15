@@ -61,13 +61,12 @@
             </div>
         </div>
 
-        <!-- Inventory Table -->
+        <!-- In Stock -->
         <div class="lg:col-span-2 bg-card rounded-xl p-5">
             <div class="flex items-center justify-between mb-4">
-                <h2 class="text-xl font-semibold text-white">Inventory</h2>
-                <span id="inventory-count" class="text-sm text-gray-400">{{ inventory|length }} items</span>
+                <h2 class="text-xl font-semibold text-accent">In Stock</h2>
+                <span id="instock-count" class="text-sm text-gray-400"></span>
             </div>
-            <p class="text-xs text-gray-500 mb-3"><span class="text-accent-blue">*</span> = essential item (tracked for grocery list)</p>
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead>
@@ -75,47 +74,24 @@
                             <th class="text-left py-2 px-3">Item</th>
                             <th class="text-center py-2 px-3">Qty</th>
                             <th class="text-center py-2 px-3">Location</th>
-                            <th class="text-center py-2 px-3">Status</th>
                         </tr>
                     </thead>
-                    <tbody id="inventory-body">
-                        {% for item in inventory %}
-                        <tr class="border-b border-gray-700 hover:bg-gray-700/30">
-                            <td class="py-2.5 px-3 font-medium">
-                                {{ item.name }}
-                                {% if item.essential %}
-                                <span class="ml-1 text-xs text-accent-blue">*</span>
-                                {% endif %}
-                            </td>
-                            <td class="py-2.5 px-3 text-center
-                                {% if item.essential and item.quantity == 0 %}text-red-400 font-bold
-                                {% elif item.essential and item.quantity < threshold %}text-yellow-400
-                                {% else %}text-accent{% endif %}">
-                                {{ item.quantity }}
-                            </td>
-                            <td class="py-2.5 px-3 text-center text-gray-400">{{ item.location }}</td>
-                            <td class="py-2.5 px-3 text-center">
-                                {% if not item.essential %}
-                                    <span class="px-2 py-0.5 rounded-full text-xs bg-gray-700/50 text-gray-400">-</span>
-                                {% elif item.quantity == 0 %}
-                                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-red-900/50 text-red-400">OUT</span>
-                                {% elif item.quantity < threshold %}
-                                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-yellow-900/50 text-yellow-400">LOW</span>
-                                {% else %}
-                                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-green-900/50 text-accent">OK</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                        {% if not inventory %}
-                        <tr id="inventory-empty">
-                            <td colspan="4" class="py-8 text-center text-gray-500">
-                                No items yet. Upload a fridge photo to get started.
-                            </td>
-                        </tr>
-                        {% endif %}
+                    <tbody id="instock-body">
+                        <tr><td colspan="3" class="py-8 text-center text-gray-500">No items yet. Upload a fridge photo to get started.</td></tr>
                     </tbody>
                 </table>
+            </div>
+        </div>
+
+        <!-- Out of Stock (essential items only) -->
+        <div class="bg-card rounded-xl p-5">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-semibold text-red-400">Out of Stock</h2>
+                <span id="outofstock-count" class="text-sm text-gray-400"></span>
+            </div>
+            <p class="text-xs text-gray-500 mb-3">Essential items that are low or missing</p>
+            <div id="outofstock-body">
+                <p class="text-gray-500 text-center py-8">All essentials stocked!</p>
             </div>
         </div>
 

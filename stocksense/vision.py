@@ -17,18 +17,20 @@ SYSTEM_PROMPT = """You are a kitchen inventory assistant. Analyze the provided i
 
 Identify ALL visible food and beverage items. For each item:
 - Use a specific, common name (e.g., "whole milk" not just "milk", "cheddar cheese" not just "cheese")
-- Estimate the quantity as a whole number (count individual bottles, cartons, bags, containers, etc.)
+- Estimate the quantity as a whole number (count individual pieces, bottles, cartons, bags, containers, etc.)
 - Note the approximate location (shelf, door, drawer, counter)
 
 Return ONLY a JSON array with no additional text:
 [{"item": "item name", "quantity": 1, "location": "shelf"}]
 
 Rules:
-- Count each distinct container/package as 1 unit
+- For loose produce (fruits, vegetables like bell peppers, apples, tomatoes, etc.), count EACH INDIVIDUAL piece separately. For example, if you see 4 bell peppers, the quantity is 4.
+- For packaged items (bottles, cartons, bags, cans), count each distinct container as 1 unit.
 - If you can partially see an item, still count it
 - If quantity is unclear, estimate conservatively
 - Include condiments, sauces, and drinks
-- Do NOT include non-food items"""
+- Do NOT include non-food items
+- Be precise with quantities — count carefully before responding"""
 
 
 def _get_client() -> OpenAI:

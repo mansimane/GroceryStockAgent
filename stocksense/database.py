@@ -9,35 +9,60 @@ from typing import Optional
 
 DB_PATH = Path(__file__).parent / "stocksense.db"
 
-STOCK_THRESHOLD = 3
+# ── Item categories with per-category stock thresholds ──
+# Small produce: individual pieces, need several on hand
+SMALL_ITEMS = {
+    "tomato", "pepper", "bell pepper", "onion", "garlic", "carrot",
+    "potato", "apple", "banana", "lemon", "eggs", "egg",
+}
+SMALL_THRESHOLD = 3
 
-# Essential pantry & fridge items — only these trigger the grocery list.
-# Keys are lowercase canonical names, used for fuzzy matching against VLM output.
-NECESSARY_ITEMS = {
-    # Dairy
-    "milk", "eggs", "butter", "cheese", "yogurt", "cream",
-    # Proteins
-    "chicken", "beef", "fish", "tofu",
-    # Bread & grains
-    "bread", "rice", "pasta", "flour", "oats", "cereal",
-    # Fruits & vegetables
-    "onion", "garlic", "tomato", "potato", "carrot", "lettuce",
-    "banana", "apple", "lemon",
-    # Pantry staples
-    "oil", "olive oil", "salt", "pepper", "sugar",
+# Large produce / bulk items: just 1 is enough
+LARGE_ITEMS = {
+    "lettuce", "cabbage", "watermelon", "melon", "pumpkin",
+    "bread", "chicken", "beef", "fish", "tofu",
+}
+LARGE_THRESHOLD = 1
+
+# Container items: out of stock if less than 0.25 (quarter full)
+CONTAINER_ITEMS = {
+    "milk", "cream", "yogurt", "butter", "cheese",
+    "rice", "pasta", "flour", "oats", "cereal",
+    "oil", "olive oil", "salt", "sugar",
     "soy sauce", "ketchup", "mustard",
-    # Beverages
     "water", "juice", "coffee", "tea",
 }
+CONTAINER_THRESHOLD = 0.25
+
+# Combined set for quick lookup
+NECESSARY_ITEMS = SMALL_ITEMS | LARGE_ITEMS | CONTAINER_ITEMS
+
+
+def _match_category(item_name: str) -> str | None:
+    """Return the category ('small', 'large', 'container') or None."""
+    name = item_name.lower().strip()
+    for cat_name, cat_set in [("small", SMALL_ITEMS), ("large", LARGE_ITEMS), ("container", CONTAINER_ITEMS)]:
+        for essential in cat_set:
+            if essential in name or name in essential:
+                return cat_name
+    return None
+
+
+def get_threshold(item_name: str) -> float:
+    """Return the stock threshold for an item based on its category."""
+    cat = _match_category(item_name)
+    if cat == "small":
+        return SMALL_THRESHOLD
+    elif cat == "large":
+        return LARGE_THRESHOLD
+    elif cat == "container":
+        return CONTAINER_THRESHOLD
+    return SMALL_THRESHOLD  # fallback
 
 
 def is_necessary(item_name: str) -> bool:
     """Check if a detected item matches any necessary item (substring match)."""
-    name = item_name.lower().strip()
-    for essential in NECESSARY_ITEMS:
-        if essential in name or name in essential:
-            return True
-    return False
+    return _match_category(item_name) is not None
 
 
 def get_db() -> sqlite3.Connection:
@@ -73,7 +98,7 @@ def init_db():
 
 # ── Inventory ──
 
-def upsert_inventory_item(name: str, quantity: int, location: str = "fridge") -> dict:
+def upsert_inventory_item(name: str, quantity: float, location: str = "fridge") -> dict:
     """Insert or update an inventory item. Returns the row."""
     conn = get_db()
     now = datetime.now().isoformat()
@@ -110,6 +135,13 @@ def get_inventory(location: str | None = None) -> list[dict]:
 def clear_inventory():
     conn = get_db()
     conn.execute("DELETE FROM inventory")
+    conn.commit()
+    conn.close()
+
+
+def clear_grocery_list():
+    conn = get_db()
+    conn.execute("DELETE FROM grocery_list")
     conn.commit()
     conn.close()
 
@@ -196,10 +228,10 @@ def process_scan_results(items: list[dict]) -> dict:
         if not name:
             continue
 
-        # Normalize quantity
-        if not isinstance(quantity, int):
+        # Normalize quantity (support floats for container fill levels)
+        if not isinstance(quantity, (int, float)):
             try:
-                quantity = int(quantity)
+                quantity = float(quantity)
             except (ValueError, TypeError):
                 quantity = 0
 
@@ -210,8 +242,9 @@ def process_scan_results(items: list[dict]) -> dict:
         if not is_necessary(name):
             continue
 
-        if quantity < STOCK_THRESHOLD:
-            needed = STOCK_THRESHOLD - quantity
+        threshold = get_threshold(name)
+        if quantity < threshold:
+            needed = max(1, int(threshold - quantity))
             grocery_row = add_to_grocery_list(name, needed)
             added_to_grocery.append(grocery_row)
         else:

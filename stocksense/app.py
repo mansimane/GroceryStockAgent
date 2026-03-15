@@ -37,7 +37,9 @@ ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
 @app.on_event("startup")
 def startup():
     db.init_db()
-    logger.info("Database initialized")
+    db.clear_inventory()
+    db.clear_grocery_list()
+    logger.info("Database initialized and cleared")
 
 
 # ── Pages ──
@@ -52,7 +54,7 @@ async def dashboard(request: Request):
         "request": request,
         "inventory": inventory,
         "grocery_list": grocery_list,
-        "threshold": db.STOCK_THRESHOLD,
+        "threshold": db.SMALL_THRESHOLD,
     })
 
 
@@ -117,10 +119,11 @@ async def get_inventory(location: Optional[str] = None):
     items = db.get_inventory(location)
     for item in items:
         item["essential"] = db.is_necessary(item["name"])
+        item["threshold"] = db.get_threshold(item["name"])
     return JSONResponse({
         "items": items,
         "total": len(items),
-        "low_stock": sum(1 for i in items if i["quantity"] < db.STOCK_THRESHOLD),
+        "low_stock": sum(1 for i in items if i["quantity"] < db.get_threshold(i["name"])),
     })
 
 
