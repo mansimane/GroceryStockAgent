@@ -98,17 +98,11 @@ async function refreshData() {
     await Promise.all([refreshInventory(), refreshGroceryList()]);
 }
 
-// Top 10 common kitchen items
-const TOP_10_ITEMS = [
-    'milk', 'eggs', 'bread', 'butter', 'cheese',
-    'apples', 'bananas', 'tomatoes', 'onions', 'potatoes'
-];
-
 async function refreshInventory() {
     try {
         const resp = await fetch('/api/inventory');
         const data = await resp.json();
-        renderSimpleInventory(data.items);
+        renderDetectedItems(data.items);
     } catch (err) {
         console.error('Failed to refresh inventory:', err);
     }
@@ -125,92 +119,52 @@ async function refreshGroceryList() {
     }
 }
 
-// ── Simple IN/OUT Interface ──
+// ── Render detected items ──
 
-function renderSimpleInventory(items) {
+function renderDetectedItems(items) {
     const inStockDiv = document.getElementById('in-stock');
-    const outOfStockDiv = document.getElementById('out-of-stock');
+    const countEl = document.getElementById('item-count');
+    if (countEl) countEl.textContent = `${items.length} items`;
     
-    // Group items by name (case insensitive)
-    const itemMap = {};
-    items.forEach(item => {
-        const name = item.name.toLowerCase();
-        if (!itemMap[name]) {
-            itemMap[name] = item;
-        }
-    });
-    
-    // Check which top 10 items we have
-    const inStock = [];
-    const outOfStock = [];
-    
-    TOP_10_ITEMS.forEach(itemName => {
-        const item = itemMap[itemName];
-        if (item && item.quantity > 0) {
-            inStock.push({
-                name: itemName,
-                quantity: item.quantity,
-                location: item.location
-            });
-        } else {
-            outOfStock.push({
-                name: itemName,
-                needed: 1
-            });
-        }
-    });
-    
-    // Render IN STOCK
-    if (inStock.length === 0) {
-        inStockDiv.innerHTML = '<p class="text-gray-500 text-center py-4">No common items in stock</p>';
-    } else {
-        inStockDiv.innerHTML = inStock.map(item => `
-            <div class="flex items-center justify-between bg-green-900/20 rounded-lg p-3 border border-green-800/30">
-                <div class="flex items-center gap-3">
-                    <span class="text-2xl">${getItemEmoji(item.name)}</span>
-                    <div>
-                        <p class="font-medium text-white capitalize">${item.name}</p>
-                        <p class="text-xs text-gray-400">Qty: ${item.quantity} • ${item.location}</p>
-                    </div>
-                </div>
-                <span class="text-green-400 font-bold">✓</span>
-            </div>
-        `).join('');
+    if (!items.length) {
+        inStockDiv.innerHTML = '<p class="text-gray-500 text-center py-4">Upload a photo to see what you have</p>';
+        return;
     }
     
-    // Render OUT OF STOCK
-    if (outOfStock.length === 0) {
-        outOfStockDiv.innerHTML = '<p class="text-gray-500 text-center py-4">All common items stocked!</p>';
-    } else {
-        outOfStockDiv.innerHTML = outOfStock.map(item => `
-            <div class="flex items-center justify-between bg-red-900/20 rounded-lg p-3 border border-red-800/30">
-                <div class="flex items-center gap-3">
-                    <span class="text-2xl opacity-50">${getItemEmoji(item.name)}</span>
-                    <div>
-                        <p class="font-medium text-gray-400 capitalize">${item.name}</p>
-                        <p class="text-xs text-gray-500">Need to buy</p>
-                    </div>
+    inStockDiv.innerHTML = items.map(item => `
+        <div class="flex items-center justify-between bg-green-900/20 rounded-lg p-3 border border-green-800/30">
+            <div class="flex items-center gap-3">
+                <span class="text-2xl">${getItemEmoji(item.name)}</span>
+                <div>
+                    <p class="font-medium text-white capitalize">${item.name}</p>
+                    <p class="text-xs text-gray-400">Qty: ${item.quantity} • ${item.location}</p>
                 </div>
-                <span class="text-red-400 font-bold">✗</span>
             </div>
-        `).join('');
-    }
+            <span class="text-green-400 font-bold text-lg">${item.quantity}</span>
+        </div>
+    `).join('');
 }
 
 function getItemEmoji(itemName) {
+    const name = itemName.toLowerCase();
     const emojis = {
-        'milk': '🥛',
-        'eggs': '🥚',
-        'bread': '🍞',
-        'butter': '🧈',
-        'cheese': '🧀',
-        'apples': '🍎',
-        'bananas': '🍌',
-        'tomatoes': '🍅',
-        'onions': '🧅',
-        'potatoes': '🥔'
+        'milk': '🥛', 'eggs': '🥚', 'egg': '🥚', 'egg whites': '🥚',
+        'bread': '🍞', 'butter': '🧈', 'cheese': '🧀',
+        'apple': '🍎', 'apples': '🍎',
+        'banana': '🍌', 'bananas': '🍌',
+        'tomato': '🍅', 'tomatoes': '🍅',
+        'onion': '🧅', 'onions': '🧅',
+        'potato': '🥔', 'potatoes': '🥔',
+        'pepper': '�', 'peppers': '�',
+        'grape': '🍇', 'grapes': '�',
+        'lettuce': '�', 'salad': '�',
+        'yogurt': '🥛', 'strawberry': '�',
+        'chicken': '🍗', 'meat': '🥩', 'fish': '🐟',
+        'carrot': '🥕', 'carrots': '🥕',
+        'orange': '🍊', 'lemon': '🍋',
+        'water': '💧', 'juice': '�',
     };
-    return emojis[itemName.toLowerCase()] || '📦';
+    return emojis[name] || '📦';
 }
 
 // ── Render Functions ──

@@ -118,6 +118,13 @@ def clear_inventory():
     conn.close()
 
 
+def clear_grocery_list():
+    conn = get_db()
+    conn.execute("DELETE FROM grocery_list")
+    conn.commit()
+    conn.close()
+
+
 # ── Grocery List ──
 
 def add_to_grocery_list(item_name: str, needed_quantity: int) -> dict:

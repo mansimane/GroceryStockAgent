@@ -61,27 +61,14 @@
             </div>
         </div>
 
-        <!-- Simple Inventory: IN/OUT Status -->
+        <!-- Detected Items -->
         <div class="lg:col-span-2 bg-card rounded-xl p-5">
             <div class="flex items-center justify-between mb-4">
-                <h2 class="text-xl font-semibold text-white">Kitchen Status</h2>
-                <span class="text-sm text-gray-400">Top 10 Items</span>
+                <h2 class="text-xl font-semibold text-white">Detected Items</h2>
+                <span id="item-count" class="text-sm text-gray-400">0 items</span>
             </div>
-            
-            <!-- IN Section -->
-            <div class="mb-6">
-                <h3 class="text-lg font-bold text-green-400 mb-3">✅ IN STOCK</h3>
-                <div id="in-stock" class="space-y-2">
-                    <p class="text-gray-500 text-center py-4">Upload a photo to see what you have</p>
-                </div>
-            </div>
-            
-            <!-- OUT Section -->
-            <div>
-                <h3 class="text-lg font-bold text-red-400 mb-3">❌ OUT OF STOCK</h3>
-                <div id="out-of-stock" class="space-y-2">
-                    <p class="text-gray-500 text-center py-4">Upload a photo to see what you need</p>
-                </div>
+            <div id="in-stock" class="space-y-2">
+                <p class="text-gray-500 text-center py-4">Upload a photo to see what you have</p>
             </div>
         </div>
 

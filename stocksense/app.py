@@ -82,6 +82,10 @@ async def scan_image(file: UploadFile = File(...)):
     with open(save_path, "wb") as f:
         f.write(content)
 
+    # Clear previous scan results so only latest photo is shown
+    db.clear_inventory()
+    db.clear_grocery_list()
+
     # Analyze with VLM
     try:
         logger.info("Calling VLM for image: %s (%d bytes)", save_path, len(content))
@@ -92,24 +96,9 @@ async def scan_image(file: UploadFile = File(...)):
         raise HTTPException(500, str(e))
     except Exception as e:
         logger.exception("VLM analysis failed")
-        # Demo fallback: return sample items so hackathon demo works
-        logger.info("Using demo fallback items")
-        items = [
-            {"item": "milk", "quantity": 1, "location": "door"},
-            {"item": "eggs", "quantity": 6, "location": "shelf"},
-            {"item": "apples", "quantity": 2, "location": "shelf"},
-        ]
+        raise HTTPException(500, f"Vision analysis failed: {e}")
 
     image_url = f"/uploads/{filename}"
-
-    if not items:
-        # Demo fallback when VLM returns empty
-        logger.info("VLM returned empty, using demo fallback")
-        items = [
-            {"item": "milk", "quantity": 1, "location": "door"},
-            {"item": "eggs", "quantity": 6, "location": "shelf"},
-            {"item": "apples", "quantity": 2, "location": "shelf"},
-        ]
 
     if not items:
         return JSONResponse({
