@@ -1,8 +1,16 @@
 # StockSense
 
-AI-powered kitchen inventory assistant. Snap a photo of your fridge, get an instant inventory and auto-generated grocery list.
+AI-powered kitchen inventory assistant. Snap a photo of your fridge, get an instant inventory and see which essential pantry items are missing.
 
-Built with Qwen2-VL-72B-Instruct on Nebius Cloud + FastAPI + SQLite.
+Built with Qwen2.5-VL-72B-Instruct on Nebius Cloud + FastAPI + SQLite.
+
+## Architecture
+
+![Image Upload and Inventory](Image_Upload_and_Inventory-2026-03-15-234059.png)
+
+## Vision Pipeline
+
+![Grocery Item Vision Pipeline](Grocery_Item_Vision_Pipeline-2026-03-15-234018.png)
 
 ## Quick Start
 
@@ -19,17 +27,24 @@ Open http://localhost:8000
 ## How It Works
 
 1. Upload a fridge/pantry photo on the dashboard
-2. Qwen2-VL-72B analyzes the image and detects all food items with quantities
-3. Items are stored in inventory; anything below 3 units goes to the grocery list
-4. Mark items as purchased when you buy them
+2. Qwen2.5-VL-72B analyzes the image and detects all food items with quantities
+3. Items split into **In Stock** and **Out of Stock Pantry Items**
+4. Out of stock shows essential items not detected in the scan
+5. Each new scan resets the inventory (fresh snapshot every time)
+
+## Dashboard
+
+- **Inventory tab**: In Stock table (left) + Out of Stock Pantry Items (right)
+- **Essential Items tab**: View all tracked essential pantry staples
 
 ## API
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/scan` | Upload image for VLM analysis |
-| GET | `/api/inventory` | Current inventory |
-| GET | `/api/grocery-list` | Auto-generated grocery list |
+| POST | `/api/scan` | Upload image → clear inventory → VLM analysis → save |
+| GET | `/api/inventory` | Current inventory + missing essentials |
+| GET | `/api/essentials` | List of all essential item names |
+| GET | `/api/grocery-list` | Auto-generated grocery list (for Telegram) |
 | PATCH | `/api/grocery-list/:id` | Mark item purchased |
 | POST | `/api/telegram/webhook` | OpenClaw/Telegram webhook |
 

@@ -15,16 +15,14 @@ STOCK_THRESHOLD = 3
 # Keys are lowercase canonical names, used for fuzzy matching against VLM output.
 NECESSARY_ITEMS = {
     # Dairy
-    "milk", "eggs", "butter", "cheese", "yogurt", "cream",
+    "milk", "eggs", "butter", "cheese", "yogurt", 
     # Bread & grains
-    "bread", "rice", "oats", "cereal",
+    "bread", "oats", "cereal",
     # Fruits & vegetables
     "onion", "garlic", "tomato", "potato", "lemon",
     # Pantry staples
-    "oil", "olive oil", "salt", "pepper", "sugar",
-    "soy sauce", "mustard",
+    "oil", "olive oil", "salt","sugar",
     # Beverages
-     "juice", "coffee", "tea",
 }
 
 
