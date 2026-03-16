@@ -12,6 +12,10 @@ Built with Qwen2.5-VL-72B-Instruct on Nebius Cloud + FastAPI + SQLite.
 
 ![Grocery Item Vision Pipeline](Grocery_Item_Vision_Pipeline-2026-03-15-234018.png)
 
+## Demo Video
+
+[![StockSense Demo](https://img.youtube.com/vi/DYS_DqLoucU/maxresdefault.jpg)](https://youtu.be/DYS_DqLoucU)
+
 ## Quick Start
 
 ```bash
