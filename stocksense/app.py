@@ -82,9 +82,15 @@ async def scan_image(file: UploadFile = File(...)):
     with open(save_path, "wb") as f:
         f.write(content)
 
-    # Clear previous scan results so only latest photo is shown
+    # Clear previous scan results and old uploads
     db.clear_inventory()
     db.clear_grocery_list()
+    for old_file in UPLOAD_DIR.glob("*"):
+        if old_file != save_path:
+            try:
+                old_file.unlink()
+            except OSError:
+                pass
 
     # Analyze with VLM
     try:
@@ -145,7 +151,7 @@ async def get_inventory(location: Optional[str] = None):
 
 ESSENTIALS_10 = [
     "milk", "eggs", "bread", "butter", "cheese",
-    "chicken", "rice", "banana", "tomato", "onion",
+    "yogurt", "greens", "lettuce", "pepper", "banana",
 ]
 
 @app.get("/api/grocery-list")

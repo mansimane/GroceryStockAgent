@@ -8,32 +8,128 @@ An AI system that analyzes fridge and pantry photos using Vision-Language Models
 
 ## Architecture
 
-```text
-┌──────────────┐     ┌──────────────────┐     ┌──────────────────┐
-│  Image Input │────▶│  Nebius Cloud    │────▶│   FastAPI        │
-│  - Upload    │     │  GPU Inference   │     │   Backend        │
-│  - Telegram  │     │  (VLM: item      │     │  - REST API      │
-│  - Camera    │     │   detection +    │     │  - Business logic│
-│              │     │   counting)      │     │  - Learning      │
-└──────────────┘     └──────────────────┘     └────────┬─────────┘
-                                                       │
-                      ┌────────────────────────────────┼────────────────┐
-                      │                                │                │
-                      ▼                                ▼                ▼
-              ┌──────────────┐              ┌──────────────┐   ┌──────────────┐
-              │  PostgreSQL  │              │  React       │   │  OpenClaw    │
-              │  Database    │              │  Dashboard   │   │  + Telegram  │
-              │  - inventory │              │  - Inventory │   │  - Alerts    │
-              │  - grocery   │              │  - Grocery   │   │  - Commands  │
-              │  - history   │              │  - Charts    │   │  - Photos    │
-              └──────────────┘              └──────────────┘   └──────────────┘
+### System Overview
 
-              ┌──────────────────────────────────────────────┐
-              │  Path C: 3D Visualization (Three.js)        │
-              │  - Animated fridge/pantry concept            │
-              │  - Robot arm interaction demo                │
-              │  - "Future hardware integration" showcase    │
-              └──────────────────────────────────────────────┘
+```mermaid
+graph TB
+    subgraph Inputs["Input Sources"]
+        direction TB
+        WEB["Web Dashboard<br/>Photo Upload"]
+        TG["Telegram Bot<br/>Photo + Commands"]
+        ROBOT["Robot + Camera<br/>Autonomous Scan"]
+    end
+
+    subgraph Cloud["Nebius Cloud (GPU)"]
+        VLM["Qwen2.5-VL-72B-Instruct<br/>Vision Language Model"]
+    end
+
+    subgraph Core["FastAPI Backend"]
+        API["REST API"]
+        VISION["Vision Pipeline<br/>Image → Base64 → Prompt → Parse"]
+        LOGIC["Business Logic<br/>Inventory + Grocery Engine"]
+    end
+
+    subgraph DB["SQLite Database"]
+        INV["inventory"]
+        ESS["my_essentials"]
+    end
+
+    subgraph Outputs["User Interfaces"]
+        DASH["Web Dashboard<br/>Detected Items + Grocery List"]
+        TGOUT["Telegram Notifications<br/>Stock Alerts + Commands"]
+        ROBOT3D["3D Robot Visualization<br/>Three.js Demo"]
+    end
+
+    WEB -->|"Upload Photo"| API
+    TG -->|"OpenClaw Webhook"| API
+    ROBOT -->|"Camera Capture"| API
+
+    API --> VISION
+    VISION <-->|"Base64 + Prompt / JSON Response"| VLM
+    VISION --> LOGIC
+    LOGIC --> INV
+    LOGIC --> ESS
+
+    INV --> DASH
+    ESS --> DASH
+    INV --> TGOUT
+    ESS --> TGOUT
+    INV --> ROBOT3D
+
+    style ROBOT fill:#ff9800,color:#000
+    style ROBOT3D fill:#ff9800,color:#000
+    style VLM fill:#7c3aed,color:#fff
+    style DASH fill:#10b981,color:#000
+    style TGOUT fill:#3b82f6,color:#fff
+```
+
+### Robot Integration
+
+```mermaid
+graph TB
+    subgraph Robot["Robot System (Future Hardware)"]
+        ARM["SoloTech Robot Arm"]
+        CAM["Mounted Camera"]
+        CTRL["Robot Controller"]
+    end
+
+    subgraph Current["Current Demo"]
+        JS3D["Three.js 3D Scene"]
+        ANIM["Robot Animation<br/>Approach → Open → Scan → Detect"]
+        DEMO["Interactive Demo Button"]
+    end
+
+    subgraph Pipeline["Shared Backend Pipeline"]
+        SCAN["/api/scan Endpoint"]
+        VLM["Nebius VLM Analysis"]
+        INVDB["Inventory Database"]
+    end
+
+    ARM --> CAM
+    CAM -->|"Capture Image"| CTRL
+    CTRL -->|"POST /api/scan"| SCAN
+
+    DEMO --> ANIM
+    ANIM -->|"Trigger Scan"| SCAN
+
+    SCAN --> VLM
+    VLM --> INVDB
+
+    INVDB -->|"Update Display"| JS3D
+    INVDB -->|"Notify"| TGALERT["Telegram Alert<br/>Low Stock Warning"]
+
+    style ARM fill:#ff9800,color:#000
+    style CAM fill:#ff9800,color:#000
+    style CTRL fill:#ff9800,color:#000
+    style JS3D fill:#f59e0b,color:#000
+    style ANIM fill:#f59e0b,color:#000
+```
+
+### Scan Flow
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Input as Web / Telegram / Robot
+    participant API as FastAPI Backend
+    participant VLM as Nebius Cloud<br/>Qwen2.5-VL-72B
+    participant DB as SQLite
+
+    User->>Input: Provide fridge image
+    Input->>API: POST /api/scan (image)
+    API->>API: Validate & save image
+    API->>DB: Clear previous inventory
+    API->>VLM: Base64 image + system prompt
+    Note over VLM: Detect food items<br/>Estimate quantities<br/>Identify locations
+    VLM-->>API: JSON array of items
+    API->>API: Parse, filter, validate
+    API->>DB: Upsert inventory items
+    API->>DB: Update essentials (learning)
+    API-->>Input: Detected items + image URL
+    Input->>API: GET /api/grocery-list
+    API->>DB: Compare 10 essentials vs inventory
+    API-->>Input: Essentials with have/need status
+    Input->>User: Detected Items + Grocery Checklist
 ```
 
 ---
@@ -42,14 +138,14 @@ An AI system that analyzes fridge and pantry photos using Vision-Language Models
 
 | Component         | Technology                                    | Why                                      |
 |-------------------|-----------------------------------------------|------------------------------------------|
-| Vision Model      | VLM on Nebius Cloud GPU (LLaVA / Qwen-VL)    | Item detection + quantity estimation     |
-| Backend           | Python + FastAPI                              | Fast to build, async support             |
-| Database          | PostgreSQL                                    | Structured inventory + history           |
-| Dashboard         | React + Tailwind CSS                          | Quick UI, responsive                     |
+| Vision Model      | Qwen2.5-VL-72B-Instruct on Nebius Cloud GPU  | Item detection + quantity estimation     |
+| Backend           | Python 3.7 + FastAPI + Uvicorn               | Fast to build, async support             |
+| Database          | SQLite                                        | Lightweight, zero-config, portable       |
+| Dashboard         | HTML + Tailwind CSS + Vanilla JS             | Fast UI, no build step needed            |
 | Telegram Bot      | OpenClaw gateway                              | Multi-channel chat → AI agent bridge     |
-| Orchestration     | LangChain                                     | Chain VLM calls, structured output       |
 | 3D Visualization  | Three.js                                      | Animated robot/fridge concept demo       |
-| Search            | Tavily API                                    | Product info enrichment                  |
+| AI Client         | OpenAI Python 0.27 → Nebius Token Factory    | Compatible multimodal API calls          |
+| Templates         | Jinja2                                        | Server-side HTML rendering               |
 | Deployment        | Nebius Cloud                                  | Free GPU compute for hackathon           |
 
 ---
