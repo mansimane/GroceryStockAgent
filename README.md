@@ -58,4 +58,4 @@ The `/api/telegram/webhook` endpoint accepts messages from OpenClaw. Supports:
 - Send a fridge photo for analysis
 - "What's in my fridge?"
 - "What do I need to buy?"
-- "Mark milk as purchased"
+- "Mark milk as purchased".
