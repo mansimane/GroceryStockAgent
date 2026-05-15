@@ -4,6 +4,16 @@ AI-powered kitchen inventory assistant. Snap a photo of your fridge, get an inst
 
 Built with Qwen2.5-VL-72B-Instruct on Nebius Cloud + FastAPI + SQLite.
 
+## Demo Screenshots
+
+### Fridge Scan with Missing Essentials
+
+![StockSense fridge scan showing detected items and missing pantry essentials](<stocksense/demo_images/Screenshot 2026-05-14 at 8.45.47 PM.png>)
+
+### Full Fridge Inventory Scan
+
+![StockSense full fridge scan showing detected inventory and out-of-stock essentials](<stocksense/demo_images/Screenshot 2026-05-14 at 8.48.53 PM.png>)
+
 ## Architecture
 
 ![Image Upload and Inventory](Image_Upload_and_Inventory-2026-03-15-234059.png)
