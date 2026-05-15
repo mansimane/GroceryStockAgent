@@ -12,7 +12,8 @@ An AI system that analyzes fridge and pantry photos using a Vision-Language Mode
 ┌──────────────┐     ┌──────────────────┐     ┌──────────────────────┐
 │  Image Input │────▶│  Nebius Cloud    │────▶│   FastAPI Backend    │
 │  - Dashboard │     │  Token Factory   │     │  - REST API          │
-│    upload    │     │  (Qwen2.5-VL-   │     │  - Scan → clear old  │
+│    upload    │     │  (Qwen2.5-VL-   │     │  -
+ Scan → clear old  │
 │  - Telegram  │     │   72B-Instruct)  │     │    inventory → save  │
 │    photo     │     │                  │     │    new results       │
 └──────────────┘     └──────────────────┘     └──────────┬───────────┘

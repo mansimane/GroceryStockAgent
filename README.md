@@ -1,8 +1,8 @@
 # StockSense
 
-AI-powered kitchen inventory assistant. Snap a photo of your fridge, get an instant inventory and see which essential pantry items are missing.
+StockSense is a multimodal kitchen inventory assistant that combines vision-language models, a web dashboard, Telegram messaging, and robot policy learning. Snap a photo of your fridge or pantry, get an instant inventory, and see which essential items are missing.
 
-Built with Qwen2.5-VL-72B-Instruct on Nebius Cloud + FastAPI + SQLite.
+Built with Qwen2.5-VL-72B-Instruct on Nebius Cloud + FastAPI + SQLite, with a robotics roadmap for a SoloTech arm that learns policies to open pantry/fridge doors and position the camera for repeatable scans.
 
 ## Demo Screenshots
 
@@ -44,7 +44,8 @@ Open http://localhost:8000
 2. Qwen2.5-VL-72B analyzes the image and detects all food items with quantities
 3. Items split into **In Stock** and **Out of Stock Pantry Items**
 4. Out of stock shows essential items not detected in the scan
-5. Each new scan resets the inventory (fresh snapshot every time)
+5. Robot policy learning enables a SoloTech arm to learn repeatable door-opening and camera-positioning behaviors for automated scans
+6. Each new scan resets the inventory (fresh snapshot every time)
 
 ## Dashboard
 
